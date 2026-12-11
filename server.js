@@ -2,47 +2,32 @@ require("dotenv").config();
 
 const express = require("express");
 const { Pool } = require("pg");
-const fs = require("fs/promises");
 const path = require("path");
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
-const homePagePath = path.resolve(__dirname, "index.html");
 
-const database = new Pool({
-  host: process.env.PGHOST || "127.0.0.1",
-  port: Number(process.env.PGPORT || 5432),
-  user: process.env.PGUSER || "postgres",
-  password: process.env.PGPASSWORD || "",
-  database: process.env.PGDATABASE || "portfolio",
-  max: 10,
-});
+const database = new Pool(
+  process.env.DATABASE_URL
+    ? {
+        // Hosted PostgreSQL providers supply a secure connection URL.
+        connectionString: process.env.DATABASE_URL,
+        max: 5,
+      }
+    : {
+        // Keep the existing local PostgreSQL configuration for development.
+        host: process.env.PGHOST || "127.0.0.1",
+        port: Number(process.env.PGPORT || 5432),
+        user: process.env.PGUSER || "postgres",
+        password: process.env.PGPASSWORD || "",
+        database: process.env.PGDATABASE || "portfolio",
+        max: 5,
+      },
+);
 
 app.use(express.json({ limit: "10kb" }));
-
-// Serve the three public website files without exposing project configuration.
-async function sendWebsiteFile(response, fileName, contentType) {
-  const filePath = path.resolve(__dirname, fileName);
-  try {
-    const fileContents = await fs.readFile(filePath, "utf8");
-    response.type(contentType).send(fileContents);
-  } catch (error) {
-    console.error(`Could not read ${filePath}: ${error.code || error.message}`);
-    response.status(500).send(`The server could not read ${fileName}. Check the server terminal.`);
-  }
-}
-
-app.get("/", (_request, response) => {
-  sendWebsiteFile(response, "index.html", "html");
-});
-
-app.get("/styles.css", (_request, response) => {
-  sendWebsiteFile(response, "styles.css", "css");
-});
-
-app.get("/script.js", (_request, response) => {
-  sendWebsiteFile(response, "script.js", "javascript");
-});
+// Vercel serves public/ files through its CDN. This also serves them locally.
+app.use(express.static(path.join(__dirname, "public")));
 
 // Return project cards from the PostgreSQL database.
 app.get("/api/projects", async (_request, response) => {
@@ -109,5 +94,4 @@ app.post("/api/contact", async (request, response) => {
 
 app.listen(port, () => {
   console.log(`Portfolio server is running at http://localhost:${port}`);
-  console.log(`Home page file: ${homePagePath}`);
 });

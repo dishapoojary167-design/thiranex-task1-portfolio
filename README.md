@@ -20,7 +20,7 @@ A responsive personal portfolio built for the Thiranex internship Task 1. It use
    \i 'C:/path/to/task1-portfolio/schema.sql'
    ```
 
-4. Copy `.env.example` to `.env` and add your PostgreSQL password to `PGPASSWORD` in `.env`.
+4. Copy `.env.example` to `.env` and add your local PostgreSQL password to `PGPASSWORD` in `.env`. Leave `DATABASE_URL` blank for local development.
 5. In this folder, install dependencies and start the server:
 
    ```powershell
@@ -31,6 +31,10 @@ A responsive personal portfolio built for the Thiranex internship Task 1. It use
 6. Open [http://localhost:3000](http://localhost:3000).
 
 The `.env` file contains a local database password and is excluded from Git. Do not commit it.
+
+## Deployment
+
+The website files are in `public/` so Vercel can serve them, while `server.js` handles the API routes. To deploy the full-stack app, connect this repository to Vercel and set `DATABASE_URL` to a secure connection string from a hosted PostgreSQL provider. Run `schema.sql` against that hosted database before testing the live site. Keep the connection string in Vercel's Environment Variables; never commit it to Git.
 
 ## API routes
 
