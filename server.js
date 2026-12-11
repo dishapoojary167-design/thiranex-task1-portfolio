@@ -25,6 +25,58 @@ const database = new Pool(
       },
 );
 
+// Initialize the app's schema on demand. This lets a newly provisioned hosted
+// database become ready without requiring a separate SQL console step.
+let databaseInitialization;
+function ensureDatabaseInitialized() {
+  if (!databaseInitialization) {
+    databaseInitialization = (async () => {
+      await database.query(`
+        CREATE TABLE IF NOT EXISTS portfolio_projects (
+          id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          slug VARCHAR(120) NOT NULL UNIQUE,
+          title VARCHAR(120) NOT NULL,
+          description VARCHAR(600) NOT NULL,
+          tech_stack VARCHAR(255) NOT NULL,
+          project_url TEXT NULL,
+          display_order SMALLINT NOT NULL DEFAULT 0,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+
+      await database.query(`
+        CREATE TABLE IF NOT EXISTS contact_messages (
+          id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+          name VARCHAR(100) NOT NULL,
+          email VARCHAR(254) NOT NULL,
+          message VARCHAR(2000) NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+
+      await database.query(
+        `INSERT INTO portfolio_projects
+          (slug, title, description, tech_stack, project_url, display_order)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (slug) DO NOTHING`,
+        [
+          "personal-portfolio",
+          "Personal Portfolio Website",
+          "A responsive website about me, my skills, and my projects, built as part of my Thiranex internship.",
+          "HTML, CSS, JavaScript, Node.js, Express, PostgreSQL",
+          null,
+          1,
+        ],
+      );
+    })().catch((error) => {
+      databaseInitialization = undefined;
+      throw error;
+    });
+  }
+
+  return databaseInitialization;
+}
+
 app.use(express.json({ limit: "10kb" }));
 // Vercel serves public/ files through its CDN. This also serves them locally.
 app.use(express.static(path.join(__dirname, "public")));
@@ -32,6 +84,7 @@ app.use(express.static(path.join(__dirname, "public")));
 // Return project cards from the PostgreSQL database.
 app.get("/api/projects", async (_request, response) => {
   try {
+    await ensureDatabaseInitialized();
     const { rows: projects } = await database.query(
       `SELECT id, title, description, tech_stack, project_url
        FROM portfolio_projects
@@ -48,6 +101,7 @@ app.get("/api/projects", async (_request, response) => {
 // Check that the API can reach PostgreSQL.
 app.get("/api/health", async (_request, response) => {
   try {
+    await ensureDatabaseInitialized();
     await database.query("SELECT 1");
     response.json({ status: "ok", database: "connected" });
   } catch (error) {
@@ -80,6 +134,7 @@ app.post("/api/contact", async (request, response) => {
   }
 
   try {
+    await ensureDatabaseInitialized();
     await database.query(
       "INSERT INTO contact_messages (name, email, message) VALUES ($1, $2, $3)",
       [cleanName, cleanEmail, cleanMessage],
